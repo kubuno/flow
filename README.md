@@ -79,6 +79,8 @@ bash build_kbpkg.sh --install             # build, install into the local module
 > - **Rust** - shared crates via tagged git dependencies on `kubuno/core`.
 > - **Frontend** - `@kubuno/sdk`, `@kubuno/ui` and `@kubuno/drive` from the `@kubuno` npm scope, resolved at runtime to the host's singletons through its import map.
 
+**Visual Studio.** Open `Kubuno.Flow.slnx` in Visual Studio Community: it lists the Rust server (`server/Kubuno.Flow.Server.rsproj`, built through the Kubuno Rust SDK) and the web frontend (`web/Kubuno.Flow.Web.esproj`), the server building after the web bundle. The Kubuno Visual Studio extension (repository `vskubuno`) provides the Rust project support. The command-line workflow above works unchanged.
+
 ## Tech stack
 
 Rust 2021 · Axum 0.7 · Tokio · SQLx 0.9 via `kubuno-db` (PostgreSQL 16 · MySQL/MariaDB · SQLite) · QuickJS (sandboxed code node) - React 19 · TypeScript · Vite · Tailwind CSS v4 · Zustand · React Query.
