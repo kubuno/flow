@@ -10,6 +10,7 @@ number at release time, and CI publishes that section as the GitHub Release note
 ## [Unreleased]
 
 ### Changed
+- Rust projects now build with `Kubuno.Rust.Sdk` 1.1.2, which fixes the workspace build arguments being passed to cargo as a single argument.
 - **The ribbon comes from the shared Kubuno UI library.** The module's own copy of the ribbon is replaced by the
   one of `@kubuno/ui` (0.1.18), shared by every module that has a ribbon. The large buttons get the same 32 px icons as Office.
 
