@@ -18,6 +18,9 @@ number at release time, and CI publishes that section as the GitHub Release note
 
 - The internal-address check now also covers the benchmarking and reserved IPv4 ranges and IPv4 embedded in IPv6 (NAT64, 6to4, IPv4-compatible).
 
+### Fixed
+- `build_kbpkg.sh` no longer fails on Windows (Git Bash) with "Système non pris en charge : Windows_NT": the `OS` environment variable that Windows sets is now recognised (as are MINGW/MSYS/Cygwin `uname` values) and maps to the `windows` target.
+
 ## [0.1.10] - 2026-12-10
 
 ### Changed
