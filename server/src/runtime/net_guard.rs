@@ -16,7 +16,7 @@
 //! second time just before connecting reopens a DNS-rebinding window, where the
 //! second lookup answers with an internal address the guard never saw.
 
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use sqlx::mysql::{MySqlConnectOptions, MySqlSslMode};
 use sqlx::postgres::{PgConnectOptions, PgSslMode};
@@ -101,39 +101,61 @@ pub async fn guard_host(host: &str, port: u16) -> Result<Vec<IpAddr>, ProxyError
     Ok(ips)
 }
 
-/// True for addresses a workflow must never reach: loopback, unspecified,
-/// multicast, RFC1918 private, CGNAT, link-local (incl. the 169.254.169.254
-/// cloud metadata endpoint), broadcast/documentation, IPv6 ULA and IPv4-mapped
-/// equivalents.
+/// True for addresses a workflow must never reach: loopback,
+/// unspecified, multicast, private, CGNAT/VPN (100.64.0.0/10), link-local
+/// (cloud metadata 169.254.169.254), benchmarking, reserved and documentation
+/// ranges, IPv6 ULA/link-local, and IPv4 embedded in IPv6 (mapped, NAT64, 6to4).
 pub fn is_blocked_ip(ip: IpAddr) -> bool {
     match ip {
-        IpAddr::V4(v4) => {
-            let o = v4.octets();
-            v4.is_loopback()
-                || v4.is_private()
-                || v4.is_link_local()
-                || v4.is_unspecified()
-                || v4.is_broadcast()
-                || v4.is_documentation()
-                || v4.is_multicast()
-                || o[0] == 0
-                // CGNAT shared address space 100.64.0.0/10
-                || (o[0] == 100 && (o[1] & 0xC0) == 0x40)
-        }
-        IpAddr::V6(v6) => {
-            if let Some(v4) = v6.to_ipv4_mapped() {
-                return is_blocked_ip(IpAddr::V4(v4));
-            }
-            let seg = v6.segments();
-            v6.is_loopback()
-                || v6.is_unspecified()
-                || v6.is_multicast()
-                // Unique local addresses fc00::/7
-                || (seg[0] & 0xfe00) == 0xfc00
-                // Link-local unicast fe80::/10
-                || (seg[0] & 0xffc0) == 0xfe80
-        }
+        IpAddr::V4(v4) => is_blocked_v4(v4),
+        IpAddr::V6(v6) => is_blocked_v6(v6),
     }
+}
+
+fn is_blocked_v4(v4: Ipv4Addr) -> bool {
+    let o = v4.octets();
+    v4.is_loopback()
+        || v4.is_private()
+        || v4.is_link_local()
+        || v4.is_unspecified()
+        || v4.is_broadcast()
+        || v4.is_documentation()
+        || v4.is_multicast()
+        || o[0] == 0
+        // CGNAT / shared address space 100.64.0.0/10 (also Tailscale-style VPNs)
+        || (o[0] == 100 && (o[1] & 0xC0) == 0x40)
+        // IETF protocol assignments 192.0.0.0/24
+        || (o[0] == 192 && o[1] == 0 && o[2] == 0)
+        // Benchmarking 198.18.0.0/15
+        || (o[0] == 198 && (o[1] & 0xFE) == 18)
+        // Reserved 240.0.0.0/4
+        || o[0] >= 240
+}
+
+fn is_blocked_v6(v6: Ipv6Addr) -> bool {
+    if let Some(v4) = v6.to_ipv4_mapped() {
+        return is_blocked_v4(v4);
+    }
+    let seg = v6.segments();
+    // IPv4-compatible (::a.b.c.d, deprecated) and NAT64 (64:ff9b::/96): judge the embedded IPv4.
+    if seg[..6] == [0, 0, 0, 0, 0, 0] || (seg[0] == 0x64 && seg[1] == 0xff9b && seg[2..6] == [0, 0, 0, 0]) {
+        let v4 = Ipv4Addr::new((seg[6] >> 8) as u8, seg[6] as u8, (seg[7] >> 8) as u8, seg[7] as u8);
+        return is_blocked_v4(v4);
+    }
+    // 6to4 (2002::/16) embeds the IPv4 in the next 32 bits.
+    if seg[0] == 0x2002 {
+        let v4 = Ipv4Addr::new((seg[1] >> 8) as u8, seg[1] as u8, (seg[2] >> 8) as u8, seg[2] as u8);
+        return is_blocked_v4(v4);
+    }
+    v6.is_loopback()
+        || v6.is_unspecified()
+        || v6.is_multicast()
+        // Unique local fc00::/7
+        || (seg[0] & 0xfe00) == 0xfc00
+        // Link-local fe80::/10
+        || (seg[0] & 0xffc0) == 0xfe80
+        // Documentation 2001:db8::/32
+        || (seg[0] == 0x2001 && seg[1] == 0x0db8)
 }
 
 // ── SQL drivers ──────────────────────────────────────────────────────────────────
@@ -274,6 +296,11 @@ mod tests {
             "fe80::1",
             "fc00::1",
             "::ffff:127.0.0.1", // IPv4-mapped loopback
+            "198.18.0.1",       // benchmarking
+            "240.0.0.1",        // reserved
+            "64:ff9b::7f00:1",  // NAT64 wrapping 127.0.0.1
+            "2002:7f00:1::1",   // 6to4 wrapping 127.0.0.1
+            "::7f00:1",         // IPv4-compatible loopback
         ] {
             assert!(is_blocked_ip(ip(s)), "{s} should be blocked");
         }

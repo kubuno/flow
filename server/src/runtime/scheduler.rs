@@ -16,8 +16,11 @@ use crate::runtime::queue;
 use crate::state::AppState;
 
 pub fn spawn_schedulers(state: AppState) {
-    crate::runtime::email_trigger::spawn(state.clone());
-    crate::runtime::sse_trigger::spawn(state.clone());
+    // The IMAP/POP3 and SSE listeners dial hosts chosen by the user: never in the demo.
+    if !state.settings.demo_mode {
+        crate::runtime::email_trigger::spawn(state.clone());
+        crate::runtime::sse_trigger::spawn(state.clone());
+    }
 
     let cron_state = state.clone();
     tokio::spawn(async move { cron_loop(cron_state).await });

@@ -43,6 +43,8 @@ pub async fn test(
     _user: FlowUserExt,
     Json(dto): Json<TestCredentialDto>,
 ) -> Result<Json<Value>> {
+    // Opens a raw connection to the given host: never in the demo.
+    crate::services::demo::refuse(&state)?;
     let r = crate::services::credentials::test(&state.proxy, &dto.type_id, &dto.data).await;
     Ok(Json(json!({ "ok": r.ok, "message": r.message })))
 }
@@ -64,6 +66,7 @@ pub async fn create(
     user: FlowUserExt,
     Json(dto): Json<CreateCredentialDto>,
 ) -> Result<Json<CredentialMeta>> {
+    crate::services::demo::refuse(&state)?;
     if dto.name.trim().is_empty() {
         return Err(FlowError::Validation("Nom requis".into()));
     }
@@ -97,6 +100,7 @@ pub async fn update(
     Path(id): Path<Uuid>,
     Json(dto): Json<UpdateCredentialDto>,
 ) -> Result<Json<CredentialMeta>> {
+    crate::services::demo::refuse(&state)?;
     let existing = state.db.fetch_optional_as::<Credential>(
         "SELECT * FROM flow.credentials WHERE id = $1 AND owner_id = $2",
         params![id, user.id],

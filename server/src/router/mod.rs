@@ -50,6 +50,10 @@ pub fn build(state: AppState) -> Router {
         .route("/webhook/:token", get(webhooks::receive).post(webhooks::receive))
         .route("/mcp/run", post(mcp::run))
         .route("/health", get(health::health))
+        // Module info for the web UI (demo flag).
+        .route("/settings", get(|axum::extract::State(s): axum::extract::State<AppState>| async move {
+            axum::Json(serde_json::json!({ "module": "flow", "demo": s.settings.demo_mode }))
+        }))
         .with_state(state);
 
     Router::new()

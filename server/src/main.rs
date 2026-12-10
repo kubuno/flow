@@ -182,7 +182,12 @@ async fn main() -> Result<()> {
         settings.core.internal_secret.clone(),
         egress_policy,
     ));
-    let registry = Arc::new(build_registry());
+    let registry = Arc::new(if settings.demo_mode {
+        tracing::warn!("DEMO MODE: only internal nodes, no credentials, no external triggers");
+        build_registry().retain_internal()
+    } else {
+        build_registry()
+    });
     // Reaches `drive` through the core's IPC relay, never directly.
     let files_client = Arc::new(settings.core.files_client());
 

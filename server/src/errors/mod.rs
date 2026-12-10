@@ -22,6 +22,10 @@ pub enum FlowError {
     #[error("Conflit: {0}")]
     Conflict(String),
 
+    /// The operation reaches a third party and is switched off in the demo.
+    #[error("Disabled in the demo")]
+    DemoDisabled,
+
     #[error("Erreur base de données")]
     Database(#[from] sqlx::Error),
 
@@ -37,6 +41,7 @@ impl IntoResponse for FlowError {
             FlowError::NotFound(_)   => (StatusCode::NOT_FOUND,            "NOT_FOUND",    self.to_string()),
             FlowError::Validation(_) => (StatusCode::UNPROCESSABLE_ENTITY, "VALIDATION",   self.to_string()),
             FlowError::Conflict(_)   => (StatusCode::CONFLICT,             "CONFLICT",     self.to_string()),
+            FlowError::DemoDisabled  => (StatusCode::FORBIDDEN,            "DEMO_DISABLED", self.to_string()),
             FlowError::Database(e) => {
                 tracing::error!(error = %e, "Database error");
                 (StatusCode::INTERNAL_SERVER_ERROR, "DATABASE_ERROR", "Erreur base de données".to_string())
@@ -46,7 +51,11 @@ impl IntoResponse for FlowError {
                 (StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Erreur interne".to_string())
             }
         };
-        (status, Json(json!({ "error": code, "message": msg }))).into_response()
+        let mut body = json!({ "error": code, "message": msg });
+        if code == "DEMO_DISABLED" {
+            body["demo"] = json!(true);
+        }
+        (status, Json(body)).into_response()
     }
 }
 

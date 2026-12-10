@@ -34,6 +34,13 @@ impl NodeRegistry {
         out
     }
 
+    /// Demo mode: drops every node that reaches a host or service chosen by the
+    /// user (see `services::demo`), so they cannot be listed, saved or run.
+    pub fn retain_internal(mut self) -> Self {
+        self.nodes.retain(|t, _| !crate::services::demo::is_external_node_type(t));
+        self
+    }
+
     pub fn meta(&self, node_type: &str) -> Option<NodeMeta> {
         self.nodes.get(node_type).map(|n| n.meta())
     }

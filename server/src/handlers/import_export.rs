@@ -63,6 +63,7 @@ pub async fn import(
     };
 
     let def_value = serde_json::to_value(&definition).unwrap_or_else(|_| json!({"nodes":[],"edges":[]}));
+    crate::services::demo::refuse_external_nodes(&state, &def_value)?;
 
     // Définition → fichier .kbflw (dossier protégé Flow/).
     let file_id = cf::create_workflow_file(&state, user.id, &name, def_value.clone()).await?;

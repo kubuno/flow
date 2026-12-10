@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useIsMobile } from '@ui'
 import { useTranslation } from 'react-i18next'
+import { useFlowDemo, DemoNotice } from './demo'
 import * as Icons from 'lucide-react'
 import { X, Search, ChevronRight, ChevronDown } from 'lucide-react'
 import type { NodeMeta } from './types'
@@ -15,6 +16,7 @@ interface Group { id: string; label: string; match: (m: NodeMeta) => boolean }
 
 export default function NodePicker({ catalog, onPick, onClose }: { catalog: NodeMeta[]; onPick: (meta: NodeMeta) => void; onClose: () => void }) {
   const { t } = useTranslation('flow')
+  const demo = useFlowDemo()
   const isMobile = useIsMobile()
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<Set<string>>(new Set()) // sections dépliées (repliées par défaut)
@@ -64,6 +66,7 @@ export default function NodePicker({ catalog, onPick, onClose }: { catalog: Node
               className="bg-transparent text-sm text-[#202124] outline-none w-full" />
           </div>
         </div>
+        {demo && <div className="p-2 border-b border-[#dadce0]"><DemoNotice /></div>}
         <div className="flex-1 overflow-y-auto p-1.5">
           {groups.filter(g => buckets.has(g.id)).map(g => {
             const items = buckets.get(g.id)!

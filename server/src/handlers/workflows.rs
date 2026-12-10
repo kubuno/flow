@@ -31,6 +31,10 @@ pub async fn list(
     user: FlowUserExt,
     axum::extract::Query(q): axum::extract::Query<ListQuery>,
 ) -> Result<Json<Vec<Workflow>>> {
+    // Demo: a few fictional sample workflows on first access.
+    if state.settings.demo_mode {
+        crate::services::demo::ensure_samples(&state, user.id).await;
+    }
     let mut workflows = state.db.fetch_all_as::<Workflow>(
         "SELECT * FROM flow.workflows \
            WHERE owner_id = $1 AND is_trashed = $2 \
@@ -81,6 +85,7 @@ pub async fn create(
     enforce_workflow_quota(&state, user.id).await?;
 
     let definition = dto.definition.unwrap_or_else(cf::empty_definition);
+    crate::services::demo::refuse_external_nodes(&state, &definition)?;
     let tags = dto.tags.unwrap_or_default();
 
     // Définition → fichier .kbflw (dossier protégé Flow/).
@@ -192,6 +197,7 @@ pub async fn update(
     // Définition modifiée → écrite dans le fichier (créé si absent).
     let (file_id, definition) = match dto.definition {
         Some(def) => {
+            crate::services::demo::refuse_external_nodes(&state, &def)?;
             let fid = match existing.file_id {
                 Some(fid) => { cf::write_definition(&state, user.id, fid, def.clone()).await?; fid }
                 None => cf::create_workflow_file(&state, user.id, &name, def.clone()).await?,
@@ -295,6 +301,7 @@ pub async fn duplicate(
 ) -> Result<Json<Workflow>> {
     enforce_workflow_quota(&state, user.id).await?;
     let src = fetch_owned_full(&state, id, user.id).await?;
+    crate::services::demo::refuse_external_nodes(&state, &src.definition)?;
     let new_name = format!("{} (copie)", src.name);
     let new_file_id = cf::create_workflow_file(&state, user.id, &new_name, src.definition.clone()).await?;
 

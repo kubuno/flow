@@ -9,6 +9,15 @@ number at release time, and CI publishes that section as the GitHub Release note
 
 ## [Unreleased]
 
+### Added
+
+- Demo mode (`KUBUNO_DEMO_MODE=1`, handed down by the core on a public demo): only internal nodes are available. The HTTP request, AI, database and SaaS integration nodes and the IMAP/POP3 and SSE triggers are not registered, workflows using them cannot be saved, imported or duplicated, and credentials cannot be created, edited or tested (403 `DEMO_DISABLED`). The e-mail and SSE listeners are not started.
+- Demo mode: each user gets two fictional sample workflows built from internal nodes on first access, and the editor explains why external nodes and credentials are unavailable.
+
+### Security
+
+- The internal-address check now also covers the benchmarking and reserved IPv4 ranges and IPv4 embedded in IPv6 (NAT64, 6to4, IPv4-compatible).
+
 ## [0.1.10] - 2026-12-10
 
 ### Changed

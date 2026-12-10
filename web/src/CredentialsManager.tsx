@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import * as Icons from 'lucide-react'
 import { X, Plus, Trash2, ArrowLeft, Search, KeyRound } from 'lucide-react'
 import { flowApi } from './api'
+import { useFlowDemo, DemoNotice } from './demo'
 import type { CredentialMeta, CredentialType, CredField } from './types'
 
 function LucideIcon({ name, size = 16, color }: { name: string; size?: number; color?: string }) {
@@ -40,6 +41,7 @@ export default function CredentialsManager({ onClose, presetType, onChanged }: {
   onChanged?: () => void
 }) {
   const { t } = useTranslation('flow')
+  const demo = useFlowDemo()
   const [types, setTypes] = useState<CredentialType[]>([])
   const [creds, setCreds] = useState<CredentialMeta[]>([])
   const [view, setView] = useState<'list' | 'pick' | 'form'>(presetType ? 'pick' : 'list')
@@ -62,6 +64,9 @@ export default function CredentialsManager({ onClose, presetType, onChanged }: {
     }).catch(() => {})
     refresh()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Demo: credentials only serve external services, which are disabled.
+  useEffect(() => { if (demo) setView('list') }, [demo])
 
   const typeLabel = (id: string) => types.find(x => x.type === id)?.name ?? id
   const typeIcon = (id: string) => types.find(x => x.type === id)?.icon ?? 'KeyRound'
@@ -140,7 +145,8 @@ export default function CredentialsManager({ onClose, presetType, onChanged }: {
         {/* LIST */}
         {view === 'list' && (
           <div className="flex-1 overflow-y-auto p-3">
-            <button onClick={() => setView('pick')} className="w-full mb-3 flex items-center justify-center gap-1.5 text-sm text-white bg-[#e8824a] hover:bg-[#d9733b] py-2 rounded-lg">
+            {demo && <div className="mb-3"><DemoNotice>Demo: credentials for external services cannot be added.</DemoNotice></div>}
+            <button onClick={() => setView('pick')} disabled={demo} className="w-full mb-3 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 text-sm text-white bg-[#e8824a] hover:bg-[#d9733b] py-2 rounded-lg">
               <Plus size={15} /> {t('cred_new', { defaultValue: 'Nouvel identifiant' })}
             </button>
             {creds.length === 0 && <div className="text-center text-[#80868b] text-sm py-8">{t('cred_empty', { defaultValue: 'Aucun identifiant enregistré.' })}</div>}
